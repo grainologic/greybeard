@@ -366,12 +366,13 @@ export default function greybeard(pi: ExtensionAPI): void {
 
   // -- enforcement, all soft --
   pi.on("tool_result", (event, ctx) => {
-    const input = event.input as { path?: string; command?: string };
+    const path = typeof event.input.path === "string" && event.input.path ? event.input.path : undefined;
+    const command = typeof event.input.command === "string" ? event.input.command : "";
 
     // Failures are handled here; every pass below runs on successful results only.
     if (event.isError) {
       if (!mode.code && !mode.prose) return undefined;
-      const verdict = recordFailure(churnState, signature(event.toolName, input), (input.command ?? "").length);
+      const verdict = recordFailure(churnState, signature(event.toolName, { path, command }), command.length);
       if (!verdict) return undefined;
       record(ctx, { kind: "churn", detail: `${verdict.failures} failures on ${verdict.target}` }, "card");
       totals.churn++;
@@ -379,8 +380,8 @@ export default function greybeard(pi: ExtensionAPI): void {
     }
 
     // coding: dependency reminder (steers via appended note, never blocks)
-    if (mode.code && event.toolName === "bash" && detectDependencyInstall(input.command ?? "")) {
-      record(ctx, { kind: "dep", detail: (input.command ?? "").trim() }, "status");
+    if (mode.code && event.toolName === "bash" && detectDependencyInstall(command)) {
+      record(ctx, { kind: "dep", detail: command.trim() }, "status");
       totals.dep++;
       return {
         content: [
@@ -393,7 +394,6 @@ export default function greybeard(pi: ExtensionAPI): void {
       };
     }
 
-    const path = input.path;
     if (!path) return undefined;
 
     // Language notes ride the first file of that language this session, usually a
